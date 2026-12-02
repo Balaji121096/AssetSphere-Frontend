@@ -219,10 +219,11 @@ function AddPurchase() {
     // =====================================================
 
     const uploadDocument = async (
+        purchaseId,
         file,
         documentType
     ) => {
-        if (!file) {
+        if (!file || !purchaseId) {
             return;
         }
 
@@ -230,18 +231,8 @@ function AddPurchase() {
 
         uploadData.append("file", file);
 
-        uploadData.append(
-            "vendor_id",
-            Number(formData.vendor_id)
-        );
-
-        uploadData.append(
-            "document_type",
-            documentType
-        );
-
         await API.post(
-            "/vendor-documents/upload",
+            `/purchases/${purchaseId}/document/${documentType}`,
             uploadData,
             {
                 headers: {
@@ -328,19 +319,23 @@ function AddPurchase() {
                 return;
             }
 
+            const createdPurchaseId = response.data.purchase_id;
+
             // Upload PO
-            if (poFile) {
+            if (poFile && createdPurchaseId) {
                 await uploadDocument(
+                    createdPurchaseId,
                     poFile,
-                    "Purchase Order"
+                    "po"
                 );
             }
 
             // Upload Invoice
-            if (invoiceFile) {
+            if (invoiceFile && createdPurchaseId) {
                 await uploadDocument(
+                    createdPurchaseId,
                     invoiceFile,
-                    "Invoice"
+                    "invoice"
                 );
             }
 
