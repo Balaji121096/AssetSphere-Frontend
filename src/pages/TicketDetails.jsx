@@ -145,96 +145,80 @@ function TicketDetails() {
     };
 
     // ---------------------------------------------------------
-    // Status
+    // Admin Controls (Combined Update)
     // ---------------------------------------------------------
 
-    const handleStatusUpdate = async () => {
-        if (!statusToUpdate) return;
+    const hasStatusChange = ticket
+        ? statusToUpdate !== (ticket.status || "")
+        : false;
+
+    const hasPriorityChange = ticket
+        ? priorityToUpdate !== (ticket.priority || "")
+        : false;
+
+    const hasAssignChange = ticket
+        ? String(assignedToUpdate || "") !== String(ticket.assigned_to || "")
+        : false;
+
+    const hasAdminChanges =
+        hasStatusChange || hasPriorityChange || hasAssignChange;
+
+    const handleAdminUpdate = async () => {
+        if (!ticket || !hasAdminChanges) return;
 
         try {
             setUpdating(true);
+            const updatedFields = [];
 
-            const { data } = await API.put(
-                `/tickets/${id}/status`,
-                {
-                    status: statusToUpdate
+            // Run assign FIRST because backend assign endpoint sets status = 'Assigned'
+            if (hasAssignChange) {
+                const { data } = await API.put(
+                    `/tickets/${id}/assign`,
+                    {
+                        assigned_to: assignedToUpdate || null
+                    }
+                );
+                if (data.success === false) {
+                    throw new Error(data.message || "Failed to assign ticket");
                 }
-            );
-
-            if (data.success !== false) {
-                await fetchTicketDetails();
-                alert("Status updated successfully");
+                updatedFields.push("Assignment");
             }
+
+            if (hasPriorityChange && priorityToUpdate) {
+                const { data } = await API.put(
+                    `/tickets/${id}/priority`,
+                    {
+                        priority: priorityToUpdate
+                    }
+                );
+                if (data.success === false) {
+                    throw new Error(data.message || "Failed to update priority");
+                }
+                updatedFields.push("Priority");
+            }
+
+            if (hasStatusChange && statusToUpdate) {
+                const { data } = await API.put(
+                    `/tickets/${id}/status`,
+                    {
+                        status: statusToUpdate
+                    }
+                );
+                if (data.success === false) {
+                    throw new Error(data.message || "Failed to update status");
+                }
+                updatedFields.push("Status");
+            }
+
+            await fetchTicketDetails();
+            alert(`${updatedFields.join(", ")} updated successfully`);
         } catch (err) {
-            console.error("Status update error:", err);
+            console.error("Admin update error:", err);
 
             alert(
                 err?.response?.data?.message ||
-                "Failed to update status"
-            );
-        } finally {
-            setUpdating(false);
-        }
-    };
-
-    // ---------------------------------------------------------
-    // Priority
-    // ---------------------------------------------------------
-
-    const handlePriorityUpdate = async () => {
-        if (!priorityToUpdate) return;
-
-        try {
-            setUpdating(true);
-
-            const { data } = await API.put(
-                `/tickets/${id}/priority`,
-                {
-                    priority: priorityToUpdate
-                }
-            );
-
-            if (data.success !== false) {
-                await fetchTicketDetails();
-                alert("Priority updated successfully");
-            }
-        } catch (err) {
-            console.error("Priority update error:", err);
-
-            alert(
-                err?.response?.data?.message ||
-                "Failed to update priority"
-            );
-        } finally {
-            setUpdating(false);
-        }
-    };
-
-    // ---------------------------------------------------------
-    // Assignment
-    // ---------------------------------------------------------
-
-    const handleAssignUpdate = async () => {
-        try {
-            setUpdating(true);
-
-            const { data } = await API.put(
-                `/tickets/${id}/assign`,
-                {
-                    assigned_to: assignedToUpdate || null
-                }
-            );
-
-            if (data.success !== false) {
-                await fetchTicketDetails();
-                alert("Ticket assigned successfully");
-            }
-        } catch (err) {
-            console.error("Assignment error:", err);
-
-            alert(
-                err?.response?.data?.message ||
-                "Failed to assign ticket"
+                err?.message ||
+                "Failed to update ticket"
             );
         } finally {
             setUpdating(false);
@@ -838,15 +822,6 @@ function TicketDetails() {
                                                         </option>
                                                     </select>
 
-                                                    <button
-                                                        onClick={
-                                                            handleStatusUpdate
-                                                        }
-                                                        disabled={updating}
-                                                    >
-                                                        Update
-                                                    </button>
-
                                                 </div>
                                             </div>
 
@@ -886,15 +861,6 @@ function TicketDetails() {
                                                             Critical
                                                         </option>
                                                     </select>
-
-                                                    <button
-                                                        onClick={
-                                                            handlePriorityUpdate
-                                                        }
-                                                        disabled={updating}
-                                                    >
-                                                        Update
-                                                    </button>
 
                                                 </div>
                                             </div>
@@ -941,17 +907,23 @@ function TicketDetails() {
                                                         )}
                                                     </select>
 
-                                                    <button
-                                                        onClick={
-                                                            handleAssignUpdate
-                                                        }
-                                                        disabled={updating}
-                                                    >
-                                                        Assign
-                                                    </button>
-
                                                 </div>
                                             </div>
+
+                                            {/* SINGLE SUBMIT */}
+
+                                            <button
+                                                type="button"
+                                                className="admin-submit-button"
+                                                onClick={handleAdminUpdate}
+                                                disabled={
+                                                    updating || !hasAdminChanges
+                                                }
+                                            >
+                                                {updating
+                                                    ? "Updating..."
+                                                    : "Update Ticket"}
+                                            </button>
 
                                         </div>
                                     </div>
@@ -1591,6 +1563,28 @@ function TicketDetails() {
                 }
 
                 .control-row button:disabled {
+                    opacity: 0.55;
+                    cursor: not-allowed;
+                }
+
+                .admin-submit-button {
+                    width: 100%;
+                    margin-top: 16px;
+                    padding: 10px 14px;
+                    border: none;
+                    border-radius: 6px;
+                    background: var(--primary-color, #2563eb);
+                    color: #ffffff;
+                    font-size: 12px;
+                    font-weight: 600;
+                    cursor: pointer;
+                }
+
+                .admin-submit-button:hover:not(:disabled) {
+                    opacity: 0.92;
+                }
+
+                .admin-submit-button:disabled {
                     opacity: 0.55;
                     cursor: not-allowed;
                 }
